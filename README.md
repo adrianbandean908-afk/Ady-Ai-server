@@ -1,0 +1,2 @@
+# Ady-Ai-server
+ADY AI VIDEO GENERATOR 
