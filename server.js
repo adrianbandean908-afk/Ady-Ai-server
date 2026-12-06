@@ -1,15 +1,20 @@
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
 
+// Afiseaza interfata Ady AI
+app.use(express.static(__dirname));
+
 app.get("/", (req, res) => {
-  res.send("Ady AI Server is running!");
+  res.sendFile(path.join(__dirname, "index.html"));
 });
 
+// Generare videoclipuri AI
 app.post("/api/generate", async (req, res) => {
   try {
     const { prompt } = req.body;
@@ -66,5 +71,5 @@ app.post("/api/generate", async (req, res) => {
 const PORT = process.env.PORT || 10000;
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Ady AI server running on port ${PORT}`);
+  console.log("ADY AI Server started on port " + PORT);
 });
