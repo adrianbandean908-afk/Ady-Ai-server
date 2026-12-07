@@ -4,42 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ADY AI - Video Generator</title>
-
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;background:#090b18;color:white;
-  font-family:Arial,sans-serif;padding:20px;
-}
+body{margin:0;background:#090b18;color:white;font-family:Arial,sans-serif;padding:20px}
 header{text-align:center;padding:30px 10px}
 h1{font-size:38px;color:#a78bfa;margin:0}
 header p{color:#aaa}
-.panel{
-  max-width:600px;margin:20px auto;
-  background:#171a2c;padding:22px;border-radius:18px;
-}
+.panel{max-width:600px;margin:20px auto;background:#171a2c;padding:22px;border-radius:18px}
 label{display:block;margin:18px 0 9px}
-input,textarea{
-  width:100%;padding:14px;border-radius:10px;
-  background:#0d1020;color:white;
-  border:1px solid #454568;font-size:16px;
-}
-textarea{height:130px}
-button{
-  width:100%;padding:15px;margin-top:15px;
-  border:0;border-radius:10px;
-  background:linear-gradient(90deg,#7c3aed,#2563eb);
-  color:white;font-size:16px;font-weight:bold;
-}
+input,textarea{width:100%;padding:14px;border-radius:10px;background:#0d1020;color:white;border:1px solid #454568;font-size:16px}
+textarea{height:130px;resize:vertical}
+button{width:100%;padding:15px;margin-top:15px;border:0;border-radius:10px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:white;font-size:16px;font-weight:bold;cursor:pointer}
 button:disabled{opacity:.5}
 .secondary{background:#34364d}
-#status{margin-top:20px;color:#c4b5fd;overflow-wrap:anywhere}
+#status,#authStatus{margin-top:20px;color:#c4b5fd;overflow-wrap:anywhere}
 video{width:100%;margin-top:20px;border-radius:12px}
 .hidden{display:none}
 footer{text-align:center;color:#777;margin:30px}
+.video-item{padding:14px;margin-top:14px;background:#0d1020;border-radius:10px;overflow-wrap:anywhere}
 </style>
 </head>
-
 <body>
 
 <header>
@@ -65,90 +49,82 @@ footer{text-align:center;color:#777;margin:30px}
 
 <div class="panel hidden" id="appPanel">
 <h2>Creează videoclipul tău</h2>
-
 <div id="userEmail"></div>
+
 <button id="logoutBtn" class="secondary">DECONECTARE</button>
 
 <label>Descrie videoclipul dorit</label>
-<textarea id="prompt"
-placeholder="Descrie ce videoclip vrei să creezi..."></textarea>
+<textarea id="prompt" maxlength="4000" placeholder="Descrie ce videoclip vrei să creezi..."></textarea>
 
 <button id="generate">GENERATE VIDEO</button>
 
 <div id="status"></div>
 <div id="result"></div>
+
+<h3>Istoricul videoclipurilor</h3>
+<div id="history"></div>
 </div>
 
 <footer>ADY AI © 2026</footer>
 
 <script type="module">
-import { createClient } from
-"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 const SERVER_URL = "https://ady-ai-server-1.onrender.com";
-
-const SUPABASE_URL =
-"https://fwuwnuvtsmaftvfuwtjw.supabase.co";
-
-const SUPABASE_KEY =
-"sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+const SUPABASE_URL = "https://fwuwnuvtsmaftvfuwtjw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-const authPanel = document.getElementById("authPanel");
-const appPanel = document.getElementById("appPanel");
-const authStatus = document.getElementById("authStatus");
-const status = document.getElementById("status");
-const result = document.getElementById("result");
-const generateButton = document.getElementById("generate");
+const $ = id => document.getElementById(id);
+const authPanel = $("authPanel");
+const appPanel = $("appPanel");
+const authStatus = $("authStatus");
+const statusBox = $("status");
+const result = $("result");
+const generateButton = $("generate");
 
 async function updateScreen(){
-  const {data} = await supabase.auth.getSession();
-  const user = data.session?.user;
+  const {data,error} = await supabase.auth.getSession();
+  if(error) throw error;
 
-  authPanel.classList.toggle("hidden", !!user);
-  appPanel.classList.toggle("hidden", !user);
+  const user = data.session?.user;
+  authPanel.classList.toggle("hidden",!!user);
+  appPanel.classList.toggle("hidden",!user);
 
   if(user){
-    document.getElementById("userEmail").textContent =
-      "Conectat: " + user.email;
+    $("userEmail").textContent = "Conectat: " + user.email;
   }
 }
 
-document.getElementById("signupBtn").addEventListener("click", async()=>{
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
+$("signupBtn").addEventListener("click",async()=>{
+  const email = $("email").value.trim();
+  const password = $("password").value;
 
   if(!email || password.length < 6){
-    authStatus.textContent =
-      "Introdu emailul și o parolă de minimum 6 caractere.";
+    authStatus.textContent = "Introdu emailul și o parolă de minimum 6 caractere.";
     return;
   }
 
+  $("signupBtn").disabled = true;
   authStatus.textContent = "Se creează contul...";
 
-  const {data,error} = await supabase.auth.signUp({
-    email,password
-  });
+  try{
+    const {data,error} = await supabase.auth.signUp({email,password});
+    if(error) throw error;
 
-  if(error){
-    authStatus.textContent = error.message;
-    return;
-  }
-
-  if(data.session){
-    authStatus.textContent = "Cont creat!";
-    await updateScreen();
-  }else{
-    authStatus.textContent =
-      "Verifică emailul pentru confirmarea contului.";
+    if(data.session){
+      authStatus.textContent = "Cont creat!";
+      await updateScreen();
+      await loadHistory();
+    }else{
+      authStatus.textContent = "Cont creat. Verifică emailul pentru confirmare, apoi conectează-te.";
+    }
+  }catch(error){
+    authStatus.textContent = error.message || "Nu s-a putut crea contul.";
+  }finally{
+    $("signupBtn").disabled = false;
   }
 });
 
-document.getElementById("loginBtn").addEventListener("click", async()=>{
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-
-  authStatus.textContent = "Se verifică datele...";
-
-  const {e
+$("loginBtn").addEventListener("click",async()=>{
