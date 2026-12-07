@@ -317,4 +317,85 @@ $("generate").addEventListener("click", async () => {
 
   const prompt = $("prompt").value.trim();
 
-  i
+  busy = true;
+generateButton.disabled = true;
+resultBox.innerHTML = "";
+appMessage("Se trimite cererea către AI...");
+
+try{
+  const created = await apiRequest("/api/generate", {
+    method: "POST",
+    body: JSON.stringify({ prompt })
+  });
+
+  const videoId = created.videoId;
+
+  if(!videoId){
+    throw new Error("Serverul nu a returnat ID-ul videoclipului.");
+  }
+
+  appMessage("Videoclipul se generează. Te rog să aștepți...");
+
+  let completed = false;
+
+  for(let attempt = 0; attempt < 180; attempt++){
+    await new Promise(resolve => setTimeout(resolve, 5000));
+
+    const result = await apiRequest(
+      "/api/status/" + encodeURIComponent(videoId)
+    );
+
+    if(result.status === "succeeded" && result.videoUrl){
+      const player = document.createElement("video");
+      player.controls = true;
+      player.src = result.videoUrl;
+      player.playsInline = true;
+
+      resultBox.appendChild(player);
+      appMessage("Videoclip generat cu succes!");
+      completed = true;
+      await loadHistory();
+      break;
+    }
+
+    if(result.status === "failed" || result.status === "canceled"){
+      throw new Error("Generarea videoclipului a eșuat.");
+    }
+
+    appMessage("Se generează videoclipul... Încercarea " +
+      (attempt + 1) + " din 180.");
+  }
+
+  if(!completed){
+    appMessage("Generarea durează mai mult. Verifică istoricul peste puțin timp.");
+  }
+}catch(error){
+  appMessage("Eroare: " + error.message);
+}finally{
+  busy = false;
+  generateButton.disabled = false;
+}
+});
+
+/* PORNIRE APLICAȚIE */
+async function initialize(){
+  try{
+    const { data, error } = await supabase.auth.getSession();
+
+    if(error) throw error;
+
+    updateScreen(data.session);
+
+    supabase.auth.onAuthStateChange((_event, session) => {
+      updateScreen(session);
+    });
+  }catch(error){
+    authMessage("Eroare la pornire: " + error.message);
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
