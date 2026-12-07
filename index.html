@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090b18">
+<title>ADY AI - Video Generator</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:20px;background:#090b18;color:#fff;
+  font-family:Arial,sans-serif;
+}
+header{text-align:center;padding:30px 10px}
+h1{font-size:38px;color:#a78bfa;margin:0}
+header p{color:#aaa}
+.panel{
+  max-width:600px;margin:20px auto;padding:22px;
+  background:#171a2c;border-radius:18px;
+}
+label{display:block;margin:18px 0 9px}
+input,textarea{
+  width:100%;padding:14px;border-radius:10px;
+  background:#0d1020;color:#fff;border:1px solid #454568;
+  font-size:16px;
+}
+textarea{height:130px;resize:vertical}
+button{
+  width:100%;padding:15px;margin-top:15px;border:0;
+  border-radius:10px;background:linear-gradient(90deg,#7c3aed,#2563eb);
+  color:#fff;font-size:16px;font-weight:bold;cursor:pointer;
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#34364d}
+#status,#authStatus{
+  margin-top:20px;color:#c4b5fd;overflow-wrap:anywhere;line-height:1.5;
+}
+video{width:100%;margin-top:15px;border-radius:12px;background:#000}
+.hidden{display:none!important}
+footer{text-align:center;color:#777;margin:30px}
+.video-item{
+  padding:14px;margin-top:14px;background:#0d1020;
+  border-radius:10px;overflow-wrap:anywhere;
+}
+.small-text{color:#aaa;font-size:13px}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>ADY AI</h1>
+  <p>CREATE WITHOUT LIMITS</p>
+  <p>AI VIDEO GENERATOR</p>
+</header>
+
+<section class="panel" id="authPanel">
+  <h2>Contul tău ADY AI</h2>
+
+  <label for="email">Email</label>
+  <input id="email" type="email" autocomplete="email"
+         placeholder="Adresa ta de email">
+
+  <label for="password">Parolă</label>
+  <input id="password" type="password"
+         autocomplete="current-password" placeholder="Parola">
+
+  <button id="loginBtn" type="button">CONECTARE</button>
+  <button id="signupBtn" class="secondary" type="button">CREARE CONT</button>
+
+  <div id="authStatus" role="status" aria-live="polite"></div>
+</section>
+
+<section class="panel hidden" id="appPanel">
+  <h2>Creează videoclipul tău</h2>
+  <div id="userEmail"></div>
+
+  <button id="logoutBtn" class="secondary" type="button">DECONECTARE</button>
+
+  <label for="prompt">Descrie videoclipul dorit</label>
+  <textarea id="prompt" maxlength="4000"
+    placeholder="Descrie ce videoclip vrei să creezi..."></textarea>
+
+  <p class="small-text">
+    Durata disponibilă depinde de modelul AI folosit.
+  </p>
+
+  <button id="generate" type="button">GENERATE VIDEO</button>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="result"></div>
+
+  <h3>Istoricul videoclipurilor</h3>
+  <button id="refreshHistory" class="secondary" type="button">
+    ACTUALIZEAZĂ ISTORICUL
+  </button>
+  <div id="history"></div>
+</section>
+
+<footer>ADY AI © 2026</footer>
+
+<script type="module">
+import { createClient } from
+"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+/* CONFIGURARE */
+const SERVER_URL = "https://ady-ai-server-1.onrender.com";
+const SUPABASE_URL = "https://fwuwnuvtsmaftvfuwtjw.supabase.co";
+const SUPABASE_KEY = "sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+
+/* SUPABASE */
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ELEMENTE */
+const $ = id => document.getElementById(id);
+const authPanel = $("authPanel");
+const appPanel = $("appPanel");
+const authStatus = $("authStatus");
+const statusBox = $("status");
+const resultBox = $("result");
+const generateButton = $("generate");
+
+let busy = false;
+let historyBusy = false;
+
+/* MESAJE */
+function authMessage(message){
+  authStatus.textContent = message;
+}
+function appMessage(message){
+  statusBox.textContent = message;
+}
+
+/* ECRAN */
+function updateScreen(session){
+  const user = session?.user || null;
+
+  authPanel.classList.toggle("hidden", Boolean(user));
+  appPanel.classList.toggle("hidden", !user);
+
+  $("userEmail").textContent = user
+    ? "Conectat: " + user.email
+    : "";
+
+  if(user) loadHistory();
+}
+
+/* SESIUNE */
+a
