@@ -146,4 +146,175 @@ function updateScreen(session){
 }
 
 /* SESIUNE */
-a
+async function getSession(){
+  const { data, error } = await supabase.auth.getSession();
+  if(error) throw error;
+  return data.session;
+}
+
+/* AUTENTIFICARE */
+$("signupBtn").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if(!email || !password){
+    authMessage("Introdu emailul și parola.");
+    return;
+  }
+
+  if(password.length < 6){
+    authMessage("Parola trebuie să aibă cel puțin 6 caractere.");
+    return;
+  }
+
+  authMessage("Se creează contul...");
+
+  try{
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password
+    });
+
+    if(error) throw error;
+
+    if(data.session){
+      authMessage("Cont creat cu succes!");
+      updateScreen(data.session);
+    }else{
+      authMessage("Contul a fost creat. Verifică emailul pentru confirmare, apoi conectează-te.");
+    }
+  }catch(error){
+    authMessage("Eroare: " + error.message);
+  }
+});
+
+$("loginBtn").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if(!email || !password){
+    authMessage("Introdu emailul și parola.");
+    return;
+  }
+
+  authMessage("Se verifică datele...");
+
+  try{
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if(error) throw error;
+
+    authMessage("Conectare reușită!");
+    updateScreen(data.session);
+  }catch(error){
+    authMessage("Eroare: " + error.message);
+  }
+});
+
+$("logoutBtn").addEventListener("click", async () => {
+  try{
+    const { error } = await supabase.auth.signOut();
+    if(error) throw error;
+
+    updateScreen(null);
+    authMessage("Te-ai deconectat.");
+  }catch(error){
+    appMessage("Eroare la deconectare: " + error.message);
+  }
+});
+
+/* CERERI CĂTRE SERVER */
+async function apiRequest(path, options = {}){
+  const session = await getSession();
+
+  if(!session){
+    throw new Error("Trebuie să te conectezi din nou.");
+  }
+
+  const response = await fetch(SERVER_URL + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer " + session.access_token,
+      ...(options.headers || {})
+    }
+  });
+
+  const text = await response.text();
+  let data = {};
+
+  try{
+    data = text ? JSON.parse(text) : {};
+  }catch{
+    throw new Error("Serverul a trimis un răspuns invalid.");
+  }
+
+  if(!response.ok){
+    throw new Error(data.error || data.message || "Eroare de server.");
+  }
+
+  return data;
+}
+
+/* ISTORIC */
+async function loadHistory(){
+  if(historyBusy) return;
+  historyBusy = true;
+
+  const historyBox = $("history");
+  historyBox.textContent = "Se încarcă istoricul...";
+
+  try{
+    const videos = await apiRequest("/api/videos");
+
+    historyBox.innerHTML = "";
+
+    if(!Array.isArray(videos) || videos.length === 0){
+      historyBox.textContent = "Nu ai videoclipuri în istoric.";
+      return;
+    }
+
+    videos.forEach(video => {
+      const item = document.createElement("div");
+      item.className = "video-item";
+
+      const prompt = document.createElement("p");
+      prompt.textContent = video.prompt || "Videoclip fără descriere";
+      item.appendChild(prompt);
+
+      const info = document.createElement("p");
+      info.className = "small-text";
+      info.textContent =
+        "Durată: " + (video.duration_seconds || 6) +
+        " secunde | Status: " + (video.status || "necunoscut");
+      item.appendChild(info);
+
+      if(video.videoUrl){
+        const player = document.createElement("video");
+        player.controls = true;
+        player.src = video.videoUrl;
+        player.playsInline = true;
+        item.appendChild(player);
+      }
+
+      historyBox.appendChild(item);
+    });
+  }catch(error){
+    historyBox.textContent = "Nu s-a putut încărca istoricul: " + error.message;
+  }finally{
+    historyBusy = false;
+  }
+}
+
+$("refreshHistory").addEventListener("click", loadHistory);
+
+/* GENERARE VIDEO */
+$("generate").addEventListener("click", async () => {
+  if(busy) return;
+
+  const prompt = $("prompt").value.trim();
+
+  i
