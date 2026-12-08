@@ -1,30 +1,48 @@
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
+const fs = require("fs");
+const os = require("os");
+const crypto = require("crypto");
+const { spawn } = require("child_process");
 const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, "public")));
 
 const PORT = process.env.PORT || 10000;
 const BUCKET = "ady-ai-videos";
+
+const VIDEO_MODEL = process.env.REPLICATE_MODEL ||
+  "minimax/video-01";
+
 const DAILY_LIMIT = Math.max(
   1,
-  Number.parseInt(process.env.DAILY_GENERATION_LIMIT || "3", 10) || 3
+  Number.parseInt(process.env.DAILY_GENERATION_LIMIT || "1", 10)
 );
+
+const MAX_MINUTES = 10;
+const CLIP_SECONDS = 6;
+const MAX_SCENES = 100;
 
 const {
   SUPABASE_URL,
   SUPABASE_SECRET_KEY,
-  REPLICATE_API_TOKEN
+  REPLICATE_API_TOKEN,
+  ELEVENLABS_API_KEY,
+  ELEVENLABS_VOICE_ID
 } = process.env;
 
-if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !REPLICATE_API_TOKEN) {
+if (
+  !SUPABASE_URL ||
+  !SUPABASE_SECRET_KEY ||
+  !REPLICATE_API_TOKEN
+) {
   throw new Error(
-    "Lipsesc variabilele SUPABASE_URL, SUPABASE_SECRET_KEY sau REPLICATE_API_TOKEN."
+    "Lipsesc variabilele Supabase sau Replicate din Render."
   );
 }
 
@@ -39,101 +57,76 @@ const supabase = createClient(
   }
 );
 
-app.get("/", (_req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
-});
+function sendError(res, status, message) {
+  return res.status(status).json({ error: message });
+}
 
-app.get("/api/health", (_req, res) => {
-  res.json({
-    status: "online",
-    app: "ADY AI",
-    model: "minimax/video-01",
-    clipDurationSeconds: 6,
-    dailyLimit: DAILY_LIMIT
+function runCommand(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      stdio: ["ignore", "ignore", "pipe"]
+    });
+
+    let errorOutput = "";
+
+    child.stderr.on("data", chunk => {
+      errorOutput += chunk.toString();
+    });
+
+    child.on("error", reject);
+
+    child.on("close", code => {
+      if (code === 0) return resolve();
+
+      reject(
+        new Error(
+          `${command} a eșuat: ${errorOutput.slice(-2500)}`
+        )
+      );
+    });
   });
-});
+}
 
 async function authenticate(req, res, next) {
   try {
     const header = req.headers.authorization || "";
 
     if (!header.startsWith("Bearer ")) {
-      return res.status(401).json({
-        error: "Trebuie să te conectezi."
-      });
+      return sendError(res, 401, "Trebuie să te conectezi.");
     }
 
-    const { data, error } = await supabase.auth.getUser(
-      header.slice(7)
-    );
+    const token = header.slice(7);
+
+    const { data, error } = await supabase.auth.getUser(token);
 
     if (error || !data.user) {
-      return res.status(401).json({
-        error: "Sesiune invalidă. Conectează-te din nou."
-      });
+      return sendError(res, 401, "Sesiune invalidă.");
     }
 
     req.user = data.user;
     next();
-
   } catch (error) {
-    console.error("Authentication error:", error);
-
-    return res.status(500).json({
-      error: "Eroare la autentificare."
-    });
+    console.error("Auth error:", error);
+    return sendError(res, 500, "Eroare de autentificare.");
   }
-}
-
-async function replicateRequest(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${REPLICATE_API_TOKEN}`,
-      ...(options.headers || {})
-    }
-  });
-
-  const raw = await response.text();
-
-  let body = {};
-
-  try {
-    body = raw ? JSON.parse(raw) : {};
-  } catch {
-    body = { detail: raw };
-  }
-
-  if (!response.ok) {
-    throw new Error(
-      body.detail ||
-      body.error ||
-      `Replicate a răspuns cu ${response.status}.`
-    );
-  }
-
-  return body;
 }
 
 function utcDayStart() {
-  const d = new Date();
+  const now = new Date();
 
   return new Date(
     Date.UTC(
-      d.getUTCFullYear(),
-      d.getUTCMonth(),
-      d.getUTCDate()
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
     )
   ).toISOString();
 }
 
 async function getDailyUsage(userId) {
   const { count, error } = await supabase
-    .from("videos")
-    .select("id", {
-      count: "exact",
-      head: true
-    })
+    .from("ady_ai_jobs")
+    .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .gte("created_at", utcDayStart());
 
@@ -142,58 +135,61 @@ async function getDailyUsage(userId) {
   return count || 0;
 }
 
-app.get("/api/usage", authenticate, async (req, res) => {
+async function updateJob(id, userId, changes) {
+  const { error } = await supabase
+    .from("ady_ai_jobs")
+    .update({
+      ...changes,
+      updated_at: new Date().toISOString()
+    })
+    .eq("id", id)
+    .eq("user_id", userId);
+
+  if (error) throw error;
+}
+
+async function replicateRequest(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${REPLICATE_API_TOKEN}`,
+      "Content-Type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+
+  const text = await response.text();
+
+  let body = {};
+
   try {
-    const used = await getDailyUsage(req.user.id);
-
-    res.json({
-      used,
-      limit: DAILY_LIMIT,
-      remaining: Math.max(0, DAILY_LIMIT - used)
-    });
-
-  } catch (error) {
-    console.error("Usage error:", error);
-
-    res.status(500).json({
-      error: "Nu s-a putut verifica limita zilnică."
-    });
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    body = { detail: text };
   }
-});
 
-app.post("/api/generate", authenticate, async (req, res) => {
-  let video = null;
+  if (!response.ok) {
+    throw new Error(
+      body.detail ||
+      body.error ||
+      `Replicate: eroare HTTP ${response.status}`
+    );
+  }
 
-  try {
-    const prompt = String(req.body.prompt || "").trim();
+  return body;
+}
 
-    if (prompt.length < 5 || prompt.length > 4000) {
-      return res.status(400).json({
-        error: "Descrierea trebuie să aibă între 5 și 4000 de caractere."
-      });
-    }
+async function createVideoPrediction(prompt) {
+  const modelParts = VIDEO_MODEL.split("/");
 
-    const used = await getDailyUsage(req.user.id);
+  if (modelParts.length !== 2) {
+    throw new Error("Model Replicate invalid.");
+  }
 
-    if (used >= DAILY_LIMIT) {
-      return res.status(429).json({
-        error: `Ai atins limita de ${DAILY_LIMIT} generări pentru ziua de azi.`
-      });
-    }
+  const [owner, model] = modelParts;
 
-    const { data, error: insertError } = await supabase
-      .from("videos")
-      .insert({
-        user_id: req.user.id,
-        prompt,
-        duration_seconds: 6,
-        status: "queued"
-      })
-      .select()
-      .single();
-
-    if (insertError) throw insertError;
-
-    video = data;
-
-    const predicti
+  return replicateRequest(
+    `https://api.replicate.com/v1/models/${owner}/${model}/predictions`,
+    {
+      method: "POST",
+      headers: { Prefer: "wait=1
