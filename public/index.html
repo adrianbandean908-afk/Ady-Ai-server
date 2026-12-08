@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#090b18">
 <title>ADY AI - Video Generator</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding:16px;background:#090b18;color:#fff;font-family:Arial,sans-serif}
-header{text-align:center;padding:28px 10px 18px}
+header{text-align:center;padding:25px 10px}
 h1{font-size:42px;color:#a78bfa;margin:0}
-header p{color:#aaa;margin:9px 0}
+header p{color:#aaa;margin:9px}
 .panel{max-width:650px;margin:18px auto;padding:22px;background:#171a2c;border:1px solid #292d49;border-radius:18px}
 label{display:block;margin:18px 0 9px;font-weight:bold}
-input,textarea{width:100%;padding:14px;border-radius:10px;background:#0d1020;color:#fff;border:1px solid #454568;font-size:16px}
-textarea{height:145px;resize:vertical;line-height:1.5}
+input,textarea,select{width:100%;padding:14px;border-radius:10px;background:#0d1020;color:#fff;border:1px solid #454568;font-size:16px}
+textarea{height:130px;resize:vertical;line-height:1.5}
 button,.download{display:block;width:100%;padding:15px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-size:15px;font-weight:bold;cursor:pointer;text-align:center;text-decoration:none}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#34364d}
@@ -29,104 +28,285 @@ footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
 .counter{text-align:right;color:#999;font-size:12px;margin-top:6px}
 </style>
 </head>
-
 <body>
-
 <header>
-  <h1>ADY AI</h1>
-  <p>CREATE WITHOUT LIMITS</p>
-  <p>AI VIDEO GENERATOR</p>
+<h1>ADY AI</h1>
+<p>CREATE WITHOUT LIMITS</p>
+<p>AI VIDEO GENERATOR</p>
 </header>
 
 <section class="panel" id="authPanel">
-  <h2>Contul tău ADY AI</h2>
-
-  <label for="email">Email</label>
-  <input id="email" type="email" autocomplete="email" placeholder="Adresa ta de email">
-
-  <label for="password">Parolă</label>
-  <input id="password" type="password" autocomplete="current-password" placeholder="Parola">
-
-  <button id="loginBtn" type="button">CONECTARE</button>
-  <button id="signupBtn" class="secondary" type="button">CREARE CONT</button>
-
-  <div id="authStatus" role="status" aria-live="polite"></div>
+<h2>Contul tău ADY AI</h2>
+<label for="email">Email</label>
+<input id="email" type="email" autocomplete="email" placeholder="Adresa ta de email">
+<label for="password">Parolă</label>
+<input id="password" type="password" autocomplete="current-password" placeholder="Parola">
+<button id="loginBtn" type="button">CONECTARE</button>
+<button id="signupBtn" class="secondary" type="button">CREARE CONT</button>
+<div id="authStatus" role="status" aria-live="polite"></div>
 </section>
 
 <section class="panel hidden" id="appPanel">
+<h2>Creează videoclipul tău</h2>
+<div id="userEmail" class="small-text"></div>
+<div class="usage" id="usage">Se verifică informațiile contului...</div>
+<button id="logoutBtn" class="secondary" type="button">DECONECTARE</button>
 
-  <h2>Creează videoclipul tău</h2>
+<label for="prompt">Descrie videoclipul dorit</label>
+<textarea id="prompt" maxlength="4000" placeholder="Descrie în detaliu videoclipul pe care vrei să îl creezi..."></textarea>
+<div class="counter" id="counter">0 / 4000</div>
 
-  <div id="userEmail" class="small-text"></div>
+<label for="minutes">Durata videoclipului</label>
+<select id="minutes">
+<option value="1">1 minut</option>
+<option value="3">3 minute</option>
+<option value="5">5 minute</option>
+<option value="10">10 minute</option>
+</select>
 
-  <div class="usage" id="usage">
-    Se verifică generările disponibile...
-  </div>
+<p class="small-text">Videoclipurile lungi sunt construite din mai multe secvențe. Timpul și costul depind de modelul AI și de numărul de secvențe. Verifică orice cost înainte de generare.</p>
 
-  <button id="logoutBtn" class="secondary" type="button">
-    DECONECTARE
-  </button>
+<label for="narration">Text pentru voce AI (opțional)</label>
+<textarea id="narration" placeholder="Scrie textul care să fie rostit în videoclip..."></textarea>
 
-  <label for="prompt">Descrie videoclipul dorit</label>
+<button id="generate" type="button">GENEREAZĂ VIDEO</button>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="result"></div>
 
-  <textarea
-    id="prompt"
-    maxlength="4000"
-    placeholder="Descrie în detaliu videoclipul pe care vrei să îl creezi..."
-  ></textarea>
-
-  <div class="counter" id="counter">0 / 4000</div>
-
-  <p class="small-text">
-    Modelul conectat în prezent generează clipuri de aproximativ
-    6 secunde. Duratele mai mari, generarea din imagini și 4K
-    necesită modele și procesare suplimentare.
-  </p>
-
-  <button id="generate" type="button">
-    GENEREAZĂ VIDEO
-  </button>
-
-  <div id="status" role="status" aria-live="polite"></div>
-
-  <div id="result"></div>
-
-  <h3>Istoricul videoclipurilor</h3>
-
-  <button id="refreshHistory" class="secondary" type="button">
-    ACTUALIZEAZĂ ISTORICUL
-  </button>
-
-  <div id="history"></div>
-
+<h3>Istoricul videoclipurilor</h3>
+<button id="refreshHistory" class="secondary" type="button">ACTUALIZEAZĂ ISTORICUL</button>
+<div id="history"></div>
 </section>
 
 <footer>ADY AI © 2026</footer>
 
 <script type="module">
+import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-import {
-  createClient
-} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const SERVER_URL="https://ady-ai-server-1.onrender.com";
+const SUPABASE_URL="https://fwuwnuvtsmaftvfuwtjw.supabase.co";
+const SUPABASE_KEY="sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+let busy=false;
+let polling=false;
 
-const SERVER_URL =
-  "https://ady-ai-server-1.onrender.com";
+function authMessage(message){$("authStatus").textContent=message}
+function statusMessage(message){$("status").textContent=message}
 
-const SUPABASE_URL =
-  "https://fwuwnuvtsmaftvfuwtjw.supabase.co";
+async function getSession(){
+const {data,error}=await supabase.auth.getSession();
+if(error)throw error;
+return data.session;
+}
 
-const SUPABASE_KEY =
-  "sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+async function api(path,options={}){
+const session=await getSession();
+if(!session)throw new Error("Trebuie să te conectezi.");
+const response=await fetch(SERVER_URL+path,{
+...options,
+headers:{
+"Content-Type":"application/json",
+"Authorization":"Bearer "+session.access_token,
+...(options.headers||{})
+}
+});
+const data=await response.json().catch(()=>({}));
+if(!response.ok)throw new Error(data.error||data.message||"Eroare de comunicare cu serverul.");
+return data;
+}
 
-const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+function showApp(session){
+$("authPanel").classList.add("hidden");
+$("appPanel").classList.remove("hidden");
+$("userEmail").textContent="Conectat: "+(session.user.email||"");
+loadUsage();
+loadHistory();
+}
 
-const $ = id => document.getElementById(id);
+function showLogin(){
+$("appPanel").classList.add("hidden");
+$("authPanel").classList.remove("hidden");
+}
 
-let busy = false;
-let historyBusy = false;
+async function login(){
+const email=$("email").value.trim();
+const password=$("password").value;
+if(!email||!password){authMessage("Completează emailul și parola.");return}
+$("loginBtn").disabled=true;
+authMessage("Se verifică datele...");
+try{
+const {data,error}=await supabase.auth.signInWithPassword({email,password});
+if(error)throw error;
+showApp(data.session);
+}catch(error){authMessage(error.message)}
+finally{$("loginBtn").disabled=false}
+}
 
-function authMessage(message) {
-  $("authSta
+async function signup(){
+const email=$("email").value.trim();
+const password=$("password").value;
+if(!email||!password){authMessage("Completează emailul și parola.");return}
+if(password.length<6){authMessage("Parola trebuie să aibă cel puțin 6 caractere.");return}
+$("signupBtn").disabled=true;
+authMessage("Se creează contul...");
+try{
+const {data,error}=await supabase.auth.signUp({email,password});
+if(error)throw error;
+if(data.session)showApp(data.session);
+else authMessage("Cont creat. Verifică emailul pentru confirmare, apoi conectează-te.");
+}catch(error){authMessage(error.message)}
+finally{$("signupBtn").disabled=false}
+}
+
+async function logout(){
+const {error}=await supabase.auth.signOut();
+if(error){statusMessage(error.message);return}
+showLogin();
+authMessage("Te-ai deconectat.");
+}
+
+async function loadUsage(){
+try{
+const data=await api("/api/usage");
+$("usage").textContent=data.message||"Informațiile contului au fost actualizate.";
+}catch(error){
+$("usage").textContent="Nu s-au putut încărca informațiile: "+error.message;
+}
+}
+
+function showVideo(data){
+const url=data.output_url||data.video_url||data.url||data.output;
+if(!url||typeof url!=="string")return;
+$("result").innerHTML="";
+const video=document.createElement("video");
+video.controls=true;
+video.playsInline=true;
+video.src=url;
+const link=document.createElement("a");
+link.href=url;
+link.download="ady-ai-video.mp4";
+link.className="download";
+link.textContent="DESCARCĂ VIDEOCLIPUL";
+$("result").append(video,link);
+}
+
+async function checkJob(jobId){
+if(polling)return;
+polling=true;
+try{
+for(let attempt=0;attempt<180;attempt++){
+const data=await api("/api/jobs/"+encodeURIComponent(jobId));
+const job=data.job||data;
+const completed=Number(job.completed_scenes||0);
+const total=Number(job.scene_count||0);
+if(total>0)statusMessage("Se generează videoclipul... "+completed+" din "+total+" secvențe.");
+else statusMessage("Se generează videoclipul...");
+if(job.status==="completed"||job.status==="succeeded"){
+statusMessage("Videoclipul este gata!");
+showVideo(job);
+await loadHistory();
+await loadUsage();
+return;
+}
+if(job.status==="failed")throw new Error(job.error_message||"Generarea a eșuat.");
+await new Promise(resolve=>setTimeout(resolve,10000));
+}
+statusMessage("Generarea durează mai mult. Verifică istoricul videoclipurilor.");
+}finally{
+polling=false;
+busy=false;
+$("generate").disabled=false;
+}
+}
+
+async function generateVideo(){
+if(busy)return;
+const prompt=$("prompt").value.trim();
+const minutes=Number($("minutes").value);
+const narration=$("narration").value.trim();
+if(!prompt){statusMessage("Scrie mai întâi descrierea videoclipului.");return}
+if(!Number.isInteger(minutes)||![1,3,5,10].includes(minutes)){
+statusMessage("Alege o durată validă.");return;
+}
+busy=true;
+$("generate").disabled=true;
+$("result").innerHTML="";
+statusMessage("Se trimite cererea către server...");
+try{
+const data=await api("/api/generate",{
+method:"POST",
+body:JSON.stringify({
+prompt,
+minutes,
+narration_text:narration,
+voice_enabled:Boolean(narration)
+})
+});
+const job=data.job||data;
+const jobId=job.id||data.job_id;
+if(!jobId)throw new Error(data.message||"Serverul nu a returnat ID-ul generării.");
+statusMessage("Cererea a fost trimisă. Se pregătește videoclipul...");
+await loadHistory();
+await checkJob(jobId);
+}catch(error){
+statusMessage("Eroare: "+error.message);
+busy=false;
+$("generate").disabled=false;
+}
+}
+
+async function loadHistory(){
+try{
+const data=await api("/api/history");
+const items=data.jobs||data.history||data.videos||[];
+$("history").innerHTML="";
+if(!items.length){$("history").textContent="Nu ai încă videoclipuri în istoric.";return}
+items.forEach(item=>{
+const box=document.createElement("div");
+box.className="video-item";
+const title=document.createElement("p");
+title.textContent=item.prompt||"Videoclip ADY AI";
+const state=document.createElement("p");
+state.className="small-text";
+state.textContent="Status: "+(item.status||"necunoscut");
+box.append(title,state);
+const url=item.output_url||item.video_url;
+if(url&&item.status==="completed"){
+const link=document.createElement("a");
+link.href=url;
+link.target="_blank";
+link.rel="noopener";
+link.className="download";
+link.textContent="VEZI VIDEO";
+box.append(link);
+}
+$("history").append(box);
+});
+}catch(error){
+$("history").textContent="Nu s-a putut încărca istoricul: "+error.message;
+}
+}
+
+$("loginBtn").addEventListener("click",login);
+$("signupBtn").addEventListener("click",signup);
+$("logoutBtn").addEventListener("click",logout);
+$("generate").addEventListener("click",generateVideo);
+$("refreshHistory").addEventListener("click",loadHistory);
+
+$("prompt").addEventListener("input",()=>{
+$("counter").textContent=$("prompt").value.length+" / 4000";
+});
+
+supabase.auth.onAuthStateChange((_event,session)=>{
+if(session)showApp(session);
+else showLogin();
+});
+
+const {data:initialData}=await supabase.auth.getSession();
+if(initialData.session)showApp(initialData.session);
+else showLogin();
+
+</script>
+</body>
+</html>
