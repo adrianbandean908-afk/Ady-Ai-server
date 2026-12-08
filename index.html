@@ -8,42 +8,25 @@
 
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;background:#090b18;color:#fff;
-  font-family:Arial,sans-serif;
-}
-header{text-align:center;padding:30px 10px}
-h1{font-size:38px;color:#a78bfa;margin:0}
-header p{color:#aaa}
-.panel{
-  max-width:600px;margin:20px auto;padding:22px;
-  background:#171a2c;border-radius:18px;
-}
-label{display:block;margin:18px 0 9px}
-input,textarea{
-  width:100%;padding:14px;border-radius:10px;
-  background:#0d1020;color:#fff;border:1px solid #454568;
-  font-size:16px;
-}
-textarea{height:130px;resize:vertical}
-button{
-  width:100%;padding:15px;margin-top:15px;border:0;
-  border-radius:10px;background:linear-gradient(90deg,#7c3aed,#2563eb);
-  color:#fff;font-size:16px;font-weight:bold;cursor:pointer;
-}
+body{margin:0;padding:16px;background:#090b18;color:#fff;font-family:Arial,sans-serif}
+header{text-align:center;padding:28px 10px 18px}
+h1{font-size:42px;color:#a78bfa;margin:0}
+header p{color:#aaa;margin:9px 0}
+.panel{max-width:650px;margin:18px auto;padding:22px;background:#171a2c;border:1px solid #292d49;border-radius:18px}
+label{display:block;margin:18px 0 9px;font-weight:bold}
+input,textarea{width:100%;padding:14px;border-radius:10px;background:#0d1020;color:#fff;border:1px solid #454568;font-size:16px}
+textarea{height:145px;resize:vertical;line-height:1.5}
+button,.download{display:block;width:100%;padding:15px;margin-top:14px;border:0;border-radius:10px;background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-size:15px;font-weight:bold;cursor:pointer;text-align:center;text-decoration:none}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#34364d}
-#status,#authStatus{
-  margin-top:20px;color:#c4b5fd;overflow-wrap:anywhere;line-height:1.5;
-}
-video{width:100%;margin-top:15px;border-radius:12px;background:#000}
+#status,#authStatus{margin-top:18px;color:#c4b5fd;overflow-wrap:anywhere;line-height:1.5}
+video{width:100%;margin-top:14px;border-radius:12px;background:#000}
 .hidden{display:none!important}
-footer{text-align:center;color:#777;margin:30px}
-.video-item{
-  padding:14px;margin-top:14px;background:#0d1020;
-  border-radius:10px;overflow-wrap:anywhere;
-}
-.small-text{color:#aaa;font-size:13px}
+footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
+.video-item{padding:15px;margin-top:14px;background:#0d1020;border:1px solid #292d49;border-radius:12px;overflow-wrap:anywhere}
+.small-text{color:#aaa;font-size:13px;line-height:1.5}
+.usage{padding:13px;margin-top:15px;background:#222541;border-radius:10px;color:#ddd;text-align:center}
+.counter{text-align:right;color:#999;font-size:12px;margin-top:6px}
 </style>
 </head>
 
@@ -59,12 +42,10 @@ footer{text-align:center;color:#777;margin:30px}
   <h2>Contul tău ADY AI</h2>
 
   <label for="email">Email</label>
-  <input id="email" type="email" autocomplete="email"
-         placeholder="Adresa ta de email">
+  <input id="email" type="email" autocomplete="email" placeholder="Adresa ta de email">
 
   <label for="password">Parolă</label>
-  <input id="password" type="password"
-         autocomplete="current-password" placeholder="Parola">
+  <input id="password" type="password" autocomplete="current-password" placeholder="Parola">
 
   <button id="loginBtn" type="button">CONECTARE</button>
   <button id="signupBtn" class="secondary" type="button">CREARE CONT</button>
@@ -73,329 +54,79 @@ footer{text-align:center;color:#777;margin:30px}
 </section>
 
 <section class="panel hidden" id="appPanel">
-  <h2>Creează videoclipul tău</h2>
-  <div id="userEmail"></div>
 
-  <button id="logoutBtn" class="secondary" type="button">DECONECTARE</button>
+  <h2>Creează videoclipul tău</h2>
+
+  <div id="userEmail" class="small-text"></div>
+
+  <div class="usage" id="usage">
+    Se verifică generările disponibile...
+  </div>
+
+  <button id="logoutBtn" class="secondary" type="button">
+    DECONECTARE
+  </button>
 
   <label for="prompt">Descrie videoclipul dorit</label>
-  <textarea id="prompt" maxlength="4000"
-    placeholder="Descrie ce videoclip vrei să creezi..."></textarea>
+
+  <textarea
+    id="prompt"
+    maxlength="4000"
+    placeholder="Descrie în detaliu videoclipul pe care vrei să îl creezi..."
+  ></textarea>
+
+  <div class="counter" id="counter">0 / 4000</div>
 
   <p class="small-text">
-    Durata disponibilă depinde de modelul AI folosit.
+    Modelul conectat în prezent generează clipuri de aproximativ
+    6 secunde. Duratele mai mari, generarea din imagini și 4K
+    necesită modele și procesare suplimentare.
   </p>
 
-  <button id="generate" type="button">GENERATE VIDEO</button>
+  <button id="generate" type="button">
+    GENEREAZĂ VIDEO
+  </button>
+
   <div id="status" role="status" aria-live="polite"></div>
+
   <div id="result"></div>
 
   <h3>Istoricul videoclipurilor</h3>
+
   <button id="refreshHistory" class="secondary" type="button">
     ACTUALIZEAZĂ ISTORICUL
   </button>
+
   <div id="history"></div>
+
 </section>
 
 <footer>ADY AI © 2026</footer>
 
 <script type="module">
-import { createClient } from
-"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-/* CONFIGURARE */
-const SERVER_URL = "https://ady-ai-server-1.onrender.com";
-const SUPABASE_URL = "https://fwuwnuvtsmaftvfuwtjw.supabase.co";
-const SUPABASE_KEY = "sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+import {
+  createClient
+} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-/* SUPABASE */
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+const SERVER_URL =
+  "https://ady-ai-server-1.onrender.com";
 
-/* ELEMENTE */
+const SUPABASE_URL =
+  "https://fwuwnuvtsmaftvfuwtjw.supabase.co";
+
+const SUPABASE_KEY =
+  "sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+
+const supabase = createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
 const $ = id => document.getElementById(id);
-const authPanel = $("authPanel");
-const appPanel = $("appPanel");
-const authStatus = $("authStatus");
-const statusBox = $("status");
-const resultBox = $("result");
-const generateButton = $("generate");
 
 let busy = false;
 let historyBusy = false;
 
-/* MESAJE */
-function authMessage(message){
-  authStatus.textContent = message;
-}
-function appMessage(message){
-  statusBox.textContent = message;
-}
-
-/* ECRAN */
-function updateScreen(session){
-  const user = session?.user || null;
-
-  authPanel.classList.toggle("hidden", Boolean(user));
-  appPanel.classList.toggle("hidden", !user);
-
-  $("userEmail").textContent = user
-    ? "Conectat: " + user.email
-    : "";
-
-  if(user) loadHistory();
-}
-
-/* SESIUNE */
-async function getSession(){
-  const { data, error } = await supabase.auth.getSession();
-  if(error) throw error;
-  return data.session;
-}
-
-/* AUTENTIFICARE */
-$("signupBtn").addEventListener("click", async () => {
-  const email = $("email").value.trim();
-  const password = $("password").value;
-
-  if(!email || !password){
-    authMessage("Introdu emailul și parola.");
-    return;
-  }
-
-  if(password.length < 6){
-    authMessage("Parola trebuie să aibă cel puțin 6 caractere.");
-    return;
-  }
-
-  authMessage("Se creează contul...");
-
-  try{
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password
-    });
-
-    if(error) throw error;
-
-    if(data.session){
-      authMessage("Cont creat cu succes!");
-      updateScreen(data.session);
-    }else{
-      authMessage("Contul a fost creat. Verifică emailul pentru confirmare, apoi conectează-te.");
-    }
-  }catch(error){
-    authMessage("Eroare: " + error.message);
-  }
-});
-
-$("loginBtn").addEventListener("click", async () => {
-  const email = $("email").value.trim();
-  const password = $("password").value;
-
-  if(!email || !password){
-    authMessage("Introdu emailul și parola.");
-    return;
-  }
-
-  authMessage("Se verifică datele...");
-
-  try{
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
-
-    if(error) throw error;
-
-    authMessage("Conectare reușită!");
-    updateScreen(data.session);
-  }catch(error){
-    authMessage("Eroare: " + error.message);
-  }
-});
-
-$("logoutBtn").addEventListener("click", async () => {
-  try{
-    const { error } = await supabase.auth.signOut();
-    if(error) throw error;
-
-    updateScreen(null);
-    authMessage("Te-ai deconectat.");
-  }catch(error){
-    appMessage("Eroare la deconectare: " + error.message);
-  }
-});
-
-/* CERERI CĂTRE SERVER */
-async function apiRequest(path, options = {}){
-  const session = await getSession();
-
-  if(!session){
-    throw new Error("Trebuie să te conectezi din nou.");
-  }
-
-  const response = await fetch(SERVER_URL + path, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": "Bearer " + session.access_token,
-      ...(options.headers || {})
-    }
-  });
-
-  const text = await response.text();
-  let data = {};
-
-  try{
-    data = text ? JSON.parse(text) : {};
-  }catch{
-    throw new Error("Serverul a trimis un răspuns invalid.");
-  }
-
-  if(!response.ok){
-    throw new Error(data.error || data.message || "Eroare de server.");
-  }
-
-  return data;
-}
-
-/* ISTORIC */
-async function loadHistory(){
-  if(historyBusy) return;
-  historyBusy = true;
-
-  const historyBox = $("history");
-  historyBox.textContent = "Se încarcă istoricul...";
-
-  try{
-    const videos = await apiRequest("/api/videos");
-
-    historyBox.innerHTML = "";
-
-    if(!Array.isArray(videos) || videos.length === 0){
-      historyBox.textContent = "Nu ai videoclipuri în istoric.";
-      return;
-    }
-
-    videos.forEach(video => {
-      const item = document.createElement("div");
-      item.className = "video-item";
-
-      const prompt = document.createElement("p");
-      prompt.textContent = video.prompt || "Videoclip fără descriere";
-      item.appendChild(prompt);
-
-      const info = document.createElement("p");
-      info.className = "small-text";
-      info.textContent =
-        "Durată: " + (video.duration_seconds || 6) +
-        " secunde | Status: " + (video.status || "necunoscut");
-      item.appendChild(info);
-
-      if(video.videoUrl){
-        const player = document.createElement("video");
-        player.controls = true;
-        player.src = video.videoUrl;
-        player.playsInline = true;
-        item.appendChild(player);
-      }
-
-      historyBox.appendChild(item);
-    });
-  }catch(error){
-    historyBox.textContent = "Nu s-a putut încărca istoricul: " + error.message;
-  }finally{
-    historyBusy = false;
-  }
-}
-
-$("refreshHistory").addEventListener("click", loadHistory);
-
-/* GENERARE VIDEO */
-$("generate").addEventListener("click", async () => {
-  if(busy) return;
-
-  const prompt = $("prompt").value.trim();
-
-  busy = true;
-generateButton.disabled = true;
-resultBox.innerHTML = "";
-appMessage("Se trimite cererea către AI...");
-
-try{
-  const created = await apiRequest("/api/generate", {
-    method: "POST",
-    body: JSON.stringify({ prompt })
-  });
-
-  const videoId = created.videoId;
-
-  if(!videoId){
-    throw new Error("Serverul nu a returnat ID-ul videoclipului.");
-  }
-
-  appMessage("Videoclipul se generează. Te rog să aștepți...");
-
-  let completed = false;
-
-  for(let attempt = 0; attempt < 180; attempt++){
-    await new Promise(resolve => setTimeout(resolve, 5000));
-
-    const result = await apiRequest(
-      "/api/status/" + encodeURIComponent(videoId)
-    );
-
-    if(result.status === "succeeded" && result.videoUrl){
-      const player = document.createElement("video");
-      player.controls = true;
-      player.src = result.videoUrl;
-      player.playsInline = true;
-
-      resultBox.appendChild(player);
-      appMessage("Videoclip generat cu succes!");
-      completed = true;
-      await loadHistory();
-      break;
-    }
-
-    if(result.status === "failed" || result.status === "canceled"){
-      throw new Error("Generarea videoclipului a eșuat.");
-    }
-
-    appMessage("Se generează videoclipul... Încercarea " +
-      (attempt + 1) + " din 180.");
-  }
-
-  if(!completed){
-    appMessage("Generarea durează mai mult. Verifică istoricul peste puțin timp.");
-  }
-}catch(error){
-  appMessage("Eroare: " + error.message);
-}finally{
-  busy = false;
-  generateButton.disabled = false;
-}
-});
-
-/* PORNIRE APLICAȚIE */
-async function initialize(){
-  try{
-    const { data, error } = await supabase.auth.getSession();
-
-    if(error) throw error;
-
-    updateScreen(data.session);
-
-    supabase.auth.onAuthStateChange((_event, session) => {
-      updateScreen(session);
-    });
-  }catch(error){
-    authMessage("Eroare la pornire: " + error.message);
-  }
-}
-
-initialize();
-</script>
-
-</body>
-</html>
+function authMessage(message) {
+  $("authSta
