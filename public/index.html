@@ -31,6 +31,11 @@ footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
 .consent{display:flex;align-items:flex-start;gap:10px;margin-top:18px;color:#ddd;font-size:13px;line-height:1.5}
 .consent input{width:20px;height:20px;margin:0;flex-shrink:0}
 .warning{color:#fbbf24}
+.wallet{padding:16px;margin-top:15px;background:#172b32;border:1px solid #28616a;border-radius:12px;text-align:center}
+.wallet strong{display:block;font-size:30px;color:#6ee7b7;margin:8px}
+.points-item{padding:10px;margin-top:8px;background:#0d1020;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.free-panel{padding:17px;margin-top:18px;background:#14251f;border:1px solid #28614b;border-radius:12px}
+.free-panel h3{color:#6ee7b7;margin-top:0}
 </style>
 </head>
 <body>
@@ -56,6 +61,22 @@ footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
 <h2>Creează videoclipul tău</h2>
 <div id="userEmail" class="small-text"></div>
 <div class="usage" id="usage">Se verifică informațiile contului...</div>
+
+<div class="wallet">
+<div>Soldul tău ADY AI</div>
+<strong id="pointsBalance">-- puncte</strong>
+<div class="small-text" id="pointsMessage">Se verifică soldul...</div>
+<button id="refreshPoints" class="secondary" type="button">ACTUALIZEAZĂ PUNCTELE</button>
+</div>
+
+<div class="free-panel">
+<h3>MOD FREE</h3>
+<p>Bonus de bun venit: 50 de puncte.</p>
+<p class="small-text">Costuri propuse: 1 minut – 16 puncte; 3 minute – 48 puncte; 5 minute – 80 puncte; 10 minute – 160 puncte.</p>
+<button id="freeGenerate" type="button" disabled>FREE - ÎN CURS DE ACTIVARE</button>
+<p class="small-text warning">Generarea FREE nu este încă activată. Butonul va fi pornit doar după implementarea verificării și scăderii securizate a punctelor pe server și confirmarea unei surse de generare fără costuri neacoperite.</p>
+</div>
+
 <button id="logoutBtn" class="secondary" type="button">DECONECTARE</button>
 
 <label for="prompt">Descrie videoclipul dorit</label>
@@ -71,12 +92,12 @@ footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
 </select>
 
 <div class="cost">
-<div>Cost estimat</div>
+<div>Cost estimat PREMIUM</div>
 <strong id="costAmount">5,00 USD</strong>
 <div class="small-text" id="sceneInfo">10 secvențe de câte 6 secunde</div>
 </div>
 
-<p class="small-text">Estimarea folosește tariful de 0,50 USD pentru fiecare secvență video de maximum 6 secunde. Prețul se poate modifica. Verifică tariful actual înainte de orice generare.</p>
+<p class="small-text">Estimarea folosește tariful configurat în aplicație de 0,50 USD pentru fiecare secvență video de maximum 6 secunde. Prețul real poate varia. Verifică tariful actual înainte de orice generare.</p>
 
 <label for="narration">Text pentru voce AI</label>
 <textarea id="narration" disabled placeholder="Vocea AI nu este configurată momentan."></textarea>
@@ -87,13 +108,16 @@ footer{text-align:center;color:#777;margin:30px 0 15px;font-size:13px}
 <span>Am discutat cu părintele sau tutorele și am acordul acestuia pentru generarea care poate implica un cost.</span>
 </label>
 
-<button id="generate" type="button">GENEREAZĂ VIDEO</button>
+<button id="generate" type="button">GENEREAZĂ VIDEO PREMIUM</button>
 <div id="status" role="status" aria-live="polite"></div>
 <div id="result"></div>
 
 <h3>Istoricul videoclipurilor</h3>
 <button id="refreshHistory" class="secondary" type="button">ACTUALIZEAZĂ ISTORICUL</button>
 <div id="history"></div>
+
+<h3>Istoricul punctelor</h3>
+<div id="pointsHistory" class="small-text">Se încarcă istoricul...</div>
 </section>
 
 <footer>ADY AI © 2026</footer>
@@ -103,7 +127,7 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 
 const SERVER_URL="https://ady-ai-server-1.onrender.com";
 const SUPABASE_URL="https://fwuwnuvtsmaftvfuwtjw.supabase.co";
-const SUPABASE_KEY="sb_publishable_1KO5JOj2MoI1vxnGoNCqCw_xQYqw5tU";
+const SUPABASE_KEY="sb_publishable_1KO5JOj2Mo1I1vxnGoNCqCw_xQYqw5tU";
 
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
@@ -153,11 +177,54 @@ function updateCost(){
  $("sceneInfo").textContent=(minutes*10)+" secvențe de câte 6 secunde";
 }
 
+async function loadPoints(){
+ $("pointsBalance").textContent="Se încarcă...";
+ $("pointsMessage").textContent="Se verifică soldul...";
+ $("pointsHistory").textContent="Se încarcă istoricul...";
+
+ try{
+  const data=await api("/api/points");
+  $("pointsBalance").textContent=Number(data.balance||0)+" puncte";
+  $("pointsMessage").textContent="Soldul disponibil în contul tău.";
+
+  const history=data.history||[];
+  $("pointsHistory").innerHTML="";
+
+  if(history.length===0){
+   $("pointsHistory").textContent="Nu există încă tranzacții.";
+   return;
+  }
+
+  history.forEach(entry=>{
+   const item=document.createElement("div");
+   item.className="points-item";
+
+   const amount=Number(entry.amount||0);
+   const sign=amount>0?"+":"";
+
+   const description=document.createElement("div");
+   description.textContent=(entry.description||entry.type||"Tranzacție")+" | "+sign+amount+" puncte";
+
+   const date=document.createElement("div");
+   date.className="small-text";
+   if(entry.created_at){
+    date.textContent=new Date(entry.created_at).toLocaleString("ro-RO");
+   }
+
+   item.append(description,date);
+   $("pointsHistory").append(item);
+  });
+ }catch(error){
+  $("pointsBalance").textContent="Indisponibil";
+  $("pointsMessage").textContent=error.message;
+  $("pointsHistory").textContent="Nu s-a putut încărca istoricul punctelor.";
+ }
+}
+
 async function checkHealth(){
  try{
   const response=await fetch(SERVER_URL+"/api/health");
   if(!response.ok) throw new Error("Server indisponibil");
-
   const data=await response.json();
 
   if(data.voiceConfigured===true){
@@ -180,6 +247,7 @@ function showApp(session){
  $("appPanel").classList.remove("hidden");
  $("userEmail").textContent="Conectat: "+(session.user.email||"");
  loadUsage();
+ loadPoints();
  loadHistory();
  checkHealth();
 }
@@ -247,12 +315,10 @@ async function signup(){
 
 async function logout(){
  const {error}=await supabase.auth.signOut();
-
  if(error){
   statusMessage(error.message);
   return;
  }
-
  showLogin();
  authMessage("Te-ai deconectat.");
 }
@@ -260,10 +326,7 @@ async function logout(){
 async function loadUsage(){
  try{
   const data=await api("/api/usage");
-  $("usage").textContent=
-   "Proiecte utilizate astăzi: "+data.used+
-   " / "+data.limit+
-   " | Rămase: "+data.remaining;
+  $("usage").textContent="Proiecte utilizate astăzi: "+data.used+" / "+data.limit+" | Rămase: "+data.remaining;
  }catch(error){
   $("usage").textContent="Nu s-au putut încărca informațiile: "+error.message;
  }
@@ -274,7 +337,6 @@ function showVideo(data){
  if(!url||typeof url!=="string") return;
 
  $("result").innerHTML="";
-
  const video=document.createElement("video");
  video.controls=true;
  video.playsInline=true;
@@ -285,7 +347,6 @@ function showVideo(data){
  link.download="ady-ai-video.mp4";
  link.className="download";
  link.textContent="DESCARCĂ VIDEOCLIPUL";
-
  $("result").append(video,link);
 }
 
@@ -317,7 +378,6 @@ async function checkJob(jobId){
 
   await new Promise(resolve=>setTimeout(resolve,5000));
  }
-
  throw new Error("Verificarea a expirat. Verifică istoricul videoclipurilor.");
 }
 
@@ -343,9 +403,9 @@ async function generateVideo(){
  }
 
  const confirmed=window.confirm(
-  "Durată: "+minutes+" minute\n"+
-  "Cost estimat: "+PRICES[minutes]+" USD\n\n"+
-  "Costul real poate varia. Confirmi că ai acordul părintelui sau tutorelui și că ați verificat costul actual?"
+  "Durată: "+minutes+" minute\\n"+
+  "Cost estimat: "+PRICES[minutes]+" USD\\n\\n"+
+  "Costul real poate varia. Confirmă împreună cu părintele sau tutorele că ați verificat costul actual."
  );
 
  if(!confirmed) return;
@@ -390,7 +450,6 @@ async function loadHistory(){
  try{
   const data=await api("/api/history");
   const jobs=data.jobs||data.history||data.videos||[];
-
   $("history").innerHTML="";
 
   if(!Array.isArray(jobs)||jobs.length===0){
@@ -407,13 +466,11 @@ async function loadHistory(){
 
    const info=document.createElement("p");
    info.className="small-text";
-   info.textContent="Status: "+(job.status||"necunoscut")+
-    " | Durată solicitată: "+(job.requested_minutes||job.duration_minutes||1)+" minute";
+   info.textContent="Status: "+(job.status||"necunoscut")+" | Durată solicitată: "+(job.requested_minutes||job.duration_minutes||1)+" minute";
 
    item.append(title,info);
 
    const url=job.output_url||job.video_url||job.url;
-
    if(url){
     const link=document.createElement("a");
     link.href=url;
@@ -426,7 +483,6 @@ async function loadHistory(){
 
    $("history").append(item);
   });
-
  }catch(error){
   $("history").textContent="Eroare la încărcarea istoricului: "+error.message;
  }
@@ -437,6 +493,7 @@ $("signupBtn").addEventListener("click",signup);
 $("logoutBtn").addEventListener("click",logout);
 $("generate").addEventListener("click",generateVideo);
 $("refreshHistory").addEventListener("click",loadHistory);
+$("refreshPoints").addEventListener("click",loadPoints);
 $("minutes").addEventListener("change",updateCost);
 
 $("prompt").addEventListener("input",()=>{
@@ -457,9 +514,6 @@ getSession().then(session=>{
  showLogin();
  authMessage(error.message);
 });
-
 </script>
 </body>
 </html>
-
-HTML
