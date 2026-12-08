@@ -1,14 +1,14 @@
 {
-  "name": "ady-ai-server",
+  "name": "ady-ai-video-generator",
   "version": "1.0.0",
+  "description": "ADY AI Video Generator",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
+    "@supabase/supabase-js": "^2.49.1",
     "cors": "^2.8.5",
-    "ffmpeg-static": "^5.2.0",
-    "@supabase/supabase-js": "^2.49.0"
+    "express": "^4.21.2"
   }
 }
