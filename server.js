@@ -687,6 +687,21 @@ app.use((error, _req, res, _next) => {
   sendError(res, 500, "A apărut o eroare internă.");
 });
 
+JavaScript
 app.listen(PORT, () => {
   console.log(`ADY AI server running on port ${PORT}`);
+
+  const ffmpegCheck = spawn("ffmpeg", ["-version"]);
+
+  ffmpegCheck.on("error", () => {
+    console.error("FFMPEG NU ESTE INSTALAT!");
+  });
+
+  ffmpegCheck.on("close", code => {
+    if (code === 0) {
+      console.log("FFMPEG ESTE INSTALAT!");
+    } else {
+      console.error("FFMPEG NU FUNCȚIONEAZĂ!");
+    }
+  });
 });
