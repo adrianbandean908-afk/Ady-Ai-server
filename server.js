@@ -4,7 +4,6 @@ const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
-const crypto = require("crypto");
 const { spawn } = require("child_process");
 const { createClient } = require("@supabase/supabase-js");
 
@@ -17,17 +16,23 @@ app.use(express.static(path.join(__dirname, "public")));
 const PORT = process.env.PORT || 10000;
 const BUCKET = "ady-ai-videos";
 
-const VIDEO_MODEL = process.env.REPLICATE_MODEL ||
-  "minimax/video-01";
+const VIDEO_MODEL =
+  process.env.REPLICATE_MODEL || "minimax/video-01";
 
 const DAILY_LIMIT = Math.max(
   1,
   Number.parseInt(process.env.DAILY_GENERATION_LIMIT || "1", 10)
 );
 
-const MAX_MINUTES = 10;
 const CLIP_SECONDS = 6;
 const MAX_SCENES = 100;
+
+const FREE_COSTS = {
+  1: 16,
+  3: 48,
+  5: 80,
+  10: 160
+};
 
 const {
   SUPABASE_URL,
@@ -37,14 +42,8 @@ const {
   ELEVENLABS_VOICE_ID
 } = process.env;
 
-if (
-  !SUPABASE_URL ||
-  !SUPABASE_SECRET_KEY ||
-  !REPLICATE_API_TOKEN
-) {
-  throw new Error(
-    "Lipsesc variabilele Supabase sau Replicate din Render."
-  );
+if (!SUPABASE_URL || !SUPABASE_SECRET_KEY) {
+  throw new Error("Lipsesc variabilele Supabase din Render.");
 }
 
 const supabase = createClient(
@@ -150,6 +149,10 @@ async function updateJob(id, userId, changes) {
 }
 
 async function replicateRequest(url, options = {}) {
+  if (!REPLICATE_API_TOKEN) {
+    throw new Error("Serviciul video nu este configurat.");
+  }
+
   const response = await fetch(url, {
     ...options,
     headers: {
@@ -258,9 +261,7 @@ async function downloadFile(url, destination) {
 
 async function createNarration(text, destination) {
   if (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID) {
-    throw new Error(
-      "Vocea AI nu este configurată în Render."
-    );
+    throw new Error("Vocea AI nu este configurată în Render.");
   }
 
   if (text.length > 5000) {
@@ -337,7 +338,6 @@ async function addNarration(video, audio, output, duration) {
 
 async function uploadVideo(file, userId, jobId) {
   const storagePath = `${userId}/${jobId}.mp4`;
-
   const buffer = await fs.promises.readFile(file);
 
   const { error } = await supabase.storage
@@ -361,6 +361,10 @@ async function uploadVideo(file, userId, jobId) {
   };
 }
 
+/*
+ * Procesarea Replicate este păstrată în cod.
+ * Nu este pornită de rutele publice în această versiune.
+ */
 async function processJob(job) {
   const userId = job.user_id;
   const jobId = job.id;
@@ -370,6 +374,10 @@ async function processJob(job) {
   );
 
   try {
+    if (!REPLICATE_API_TOKEN) {
+      throw new Error("Serviciul video nu este configurat.");
+    }
+
     const minutes = Number(job.requested_minutes);
     const totalSeconds = minutes * 60;
     const sceneCount = Math.ceil(totalSeconds / CLIP_SECONDS);
@@ -458,11 +466,7 @@ async function processJob(job) {
       finalVideo = voicedVideo;
     }
 
-    const uploaded = await uploadVideo(
-      finalVideo,
-      userId,
-      jobId
-    );
+    const uploaded = await uploadVideo(finalVideo, userId, jobId);
 
     await updateJob(jobId, userId, {
       status: "completed",
@@ -525,17 +529,15 @@ async function createJob(req, res) {
       return sendError(
         res,
         400,
-        "Introdu textul pe care dorești să-l rostească vocea AI."
+        "Introdu textul pentru vocea AI."
       );
     }
 
-    if (req.body.voice_enabled &&
-        (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID)) {
-      return sendError(
-        res,
-        503,
-        "Vocea AI nu este configurată."
-      );
+    if (
+      req.body.voice_enabled &&
+      (!ELEVENLABS_API_KEY || !ELEVENLABS_VOICE_ID)
+    ) {
+      return sendError(res, 503, "Vocea AI nu este configurată.");
     }
 
     const used = await getDailyUsage(req.user.id);
@@ -548,37 +550,13 @@ async function createJob(req, res) {
       );
     }
 
-    const { data: job, error } = await supabase
-      .from("ady_ai_jobs")
-      .insert({
-        user_id: req.user.id,
-        kind: "long_video",
-        prompt,
-        requested_minutes: minutes,
-        status: "queued",
-        scene_count: Math.ceil(minutes * 60 / CLIP_SECONDS),
-        completed_scenes: 0,
-        current_scene: 0,
-        input_json: {
-          narration_text: narrationText,
-          voice_enabled: Boolean(req.body.voice_enabled)
-        }
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    res.status(202).json({
-      id: job.id,
-      status: "queued",
-      requested_minutes: minutes,
-      message: "Proiectul a fost pus în coadă."
-    });
-
-    // Procesarea rulează în fundal.
-    processJob(job).catch(error => {
-      console.error("Background job error:", error);
+    /*
+     * Nu lansăm automat procesarea Replicate.
+     * Astfel evităm pornirea unei generări care poate avea cost.
+     */
+    return res.status(503).json({
+      success: false,
+      error: "Generarea PREMIUM este în așteptarea configurării și aprobării costurilor."
     });
 
   } catch (error) {
@@ -587,7 +565,7 @@ async function createJob(req, res) {
     return sendError(
       res,
       500,
-      "Nu s-a putut crea proiectul video."
+      "Nu s-a putut verifica cererea video."
     );
   }
 }
@@ -604,6 +582,8 @@ app.get("/api/health", (_req, res) => {
     voiceConfigured: Boolean(
       ELEVENLABS_API_KEY && ELEVENLABS_VOICE_ID
     ),
+    freeGenerationReady: false,
+    premiumGenerationReady: false,
     supportedMinutes: [1, 3, 5, 10]
   });
 });
@@ -623,8 +603,7 @@ app.get("/api/usage", authenticate, async (req, res) => {
   }
 });
 
-// ADY AI - AFISARE SOLD SI ISTORIC PUNCTE
-// Aceasta ruta doar citeste soldul; nu cheltuie puncte si nu modifica PREMIUM.
+// Sold și istoric puncte.
 app.get("/api/points", authenticate, async (req, res) => {
   try {
     const userId = req.user.id;
@@ -654,6 +633,7 @@ app.get("/api/points", authenticate, async (req, res) => {
 
   } catch (error) {
     console.error("Points error:", error);
+
     return sendError(
       res,
       500,
@@ -662,9 +642,19 @@ app.get("/api/points", authenticate, async (req, res) => {
   }
 });
 
+// FREE: rută separată, fără consum de puncte sau generare momentană.
+app.post("/api/generate-free", authenticate, async (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    error: "Generarea FREE nu este încă disponibilă. Punctele nu au fost consumate."
+  });
+});
+
+// PREMIUM: păstrăm validarea, dar nu lansăm generări cu cost.
 app.post("/api/generate", authenticate, createJob);
 app.post("/api/jobs", authenticate, createJob);
 
+// Istoric proiecte.
 app.get("/api/jobs", authenticate, async (req, res) => {
   try {
     const { data, error } = await supabase
