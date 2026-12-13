@@ -127,7 +127,9 @@ import {createClient} from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
 
 const SERVER_URL="https://ady-ai-server-1.onrender.com";
 const SUPABASE_URL="https://fwuwnuvtsmaftvfuwtjw.supabase.co";
-const SUPABASE_KEY="sb_publishable_1KO5JOj2Mo1I1vxnGoNCqCw_xQYqw5tU";
+
+/* Cheia publică anon din Supabase */
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3dXdudHZ0c21hZnR2ZnV3dGp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1Nzk5NzIsImV4cCI6MjExMjE1NTk3Mn0.JalJn3UTP-BlC6itcJUUxs2lg7fDfsH1942qcvZIYHw";
 
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
@@ -403,8 +405,8 @@ async function generateVideo(){
  }
 
  const confirmed=window.confirm(
-  "Durată: "+minutes+" minute\\n"+
-  "Cost estimat: "+PRICES[minutes]+" USD\\n\\n"+
+  "Durată: "+minutes+" minute\n"+
+  "Cost estimat: "+PRICES[minutes]+" USD\n\n"+
   "Costul real poate varia. Confirmă împreună cu părintele sau tutorele că ați verificat costul actual."
  );
 
